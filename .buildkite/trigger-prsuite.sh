@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Resolve the ECE OS/runtime combo and trigger matcher PrSuite on cloud master.
-set -euo pipefail
+set -eufo pipefail
 
 # Comment/New Build use ECE_TESTS_OS and ECE_TESTS_CONTAINER_ENGINE.
 # The matcher still expects ECE_TESTS_DOCKER for the engine token; remap here.
@@ -11,13 +11,6 @@ combo_os=""
 combo_engine=""
 combo_env=""
 engine_from_preferred=""
-
-is_generic_os_name() {
-  case "$1" in
-    linux | Linux | darwin | Darwin | Windows_NT | windows | macOS) return 0 ;;
-    *) return 1 ;;
-  esac
-}
 
 apply_kv() {
   local key="$1"
@@ -43,10 +36,6 @@ apply_kv() {
 
   case "$key" in
     ECE_TESTS_OS)
-      if is_generic_os_name "$val"; then
-        echo "Ignoring ${key}=${val} (not an ECE OS token)" >&2
-        return 0
-      fi
       combo_os="$val"
       ;;
     ECE_TESTS_CONTAINER_ENGINE)
@@ -56,6 +45,8 @@ apply_kv() {
     ECE_TESTS_DOCKER)
       if [[ -z "${engine_from_preferred:-}" ]]; then
         combo_engine="$val"
+      else
+        echo "Ignoring ECE_TESTS_DOCKER=${val} because ECE_TESTS_CONTAINER_ENGINE is also set" >&2
       fi
       ;;
     ECE_TESTS_ENV)
@@ -67,7 +58,7 @@ apply_kv() {
 if [[ -n "${ECE_TESTS_OS:-}" ]]; then
   apply_kv ECE_TESTS_OS "$ECE_TESTS_OS"
 fi
-# Preferred name wins over the matcher alias if both are set.
+# Preferred name wins over the matcher alias if both are set in the env.
 if [[ -n "${ECE_TESTS_DOCKER:-}" ]]; then
   apply_kv ECE_TESTS_DOCKER "$ECE_TESTS_DOCKER"
 fi
@@ -82,8 +73,10 @@ fi
 # `ECE_TESTS_OS=ubuntu_24.04 ECE_TESTS_CONTAINER_ENGINE=docker_29`.
 args="${GITHUB_PR_COMMENT_VAR_ARGS:-}"
 
-# Comment KEY=value overrides New Build / API env. Preferred engine name wins
-# regardless of token order (engine_from_preferred).
+# Comment KEY=value overrides New Build / API env (reset engine_from_preferred so
+# a comment-level ECE_TESTS_DOCKER can override an env-level ECE_TESTS_CONTAINER_ENGINE).
+# Within the comment itself, ECE_TESTS_CONTAINER_ENGINE still wins regardless of order.
+engine_from_preferred=""
 for token in $args; do
   [[ "$token" == *=* ]] || continue
   apply_kv "${token%%=*}" "${token#*=}"
@@ -96,8 +89,8 @@ if [[ -z "$combo_env" && "$combo_os" == *arm64* ]]; then
   combo_env="ce-aws-arm"
 fi
 
-if [[ ! "$combo_os" =~ ^[A-Za-z0-9._-]+$ || ! "$combo_engine" =~ ^[A-Za-z0-9._-]+$ ]]; then
-  echo "Invalid ECE_TESTS_OS=${combo_os} or ECE_TESTS_CONTAINER_ENGINE=${combo_engine}" >&2
+if [[ ! "${BUILDKITE_BRANCH:-}" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+  echo "Invalid BUILDKITE_BRANCH: ${BUILDKITE_BRANCH:-}" >&2
   exit 1
 fi
 

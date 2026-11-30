@@ -14,9 +14,6 @@
 notify:
   - github_check:
       name: "buildkite/ansible-ece-prsuite"
-  - github_commit_status:
-      context: "buildkite/ansible-ece-prsuite"
-      blocked_builds_as_pending: true
 steps:
   - label: ":pipeline: ECE PrSuite"
     command: bash .buildkite/trigger-prsuite.sh

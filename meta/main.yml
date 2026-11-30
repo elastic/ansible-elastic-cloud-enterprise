@@ -8,7 +8,7 @@ galaxy_info:
   platforms:
   - name: Ubuntu
     versions:
-    - 20.04
+    - 20.04 # requires Python 3.9+ on target for Ansible 14 (stock is 3.8)
     - 22.04
     - 24.04
   - name: SLES
@@ -16,11 +16,11 @@ galaxy_info:
     - 15
   - name: Rocky
     versions:
-    - 8
+    - 8 # requires Python 3.9+ on target for Ansible 14 (stock is 3.6)
     - 9
   - name: EL
     versions:
-    - 8
+    - 8 # requires Python 3.9+ on target for Ansible 14 (stock is 3.6)
     - 9
 
 collections:
