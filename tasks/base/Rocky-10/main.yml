@@ -20,6 +20,41 @@
   tags: [install_podman, install_docker, destructive]
   when: container_engine == "Podman"
 
+# Rocky 10 diagnostics: build 1338 reported "Nothing to do" for podman-5.* yet had no
+# vendor containers config and no podman.service. Print what dnf/systemd see, then
+# fail early with that evidence if Podman is not actually installed.
+- name: Collect Podman install diagnostics (Rocky 10)
+  ansible.builtin.shell: |
+    echo "== rpm -q podman podman-remote containers-common"
+    rpm -q podman podman-remote containers-common 2>&1
+    echo "== dnf list --showduplicates 'podman*'"
+    dnf list --showduplicates 'podman*' 2>&1 | head -20
+    echo "== dnf repolist"
+    dnf repolist 2>&1
+    echo "== systemctl list-unit-files 'podman*'"
+    systemctl list-unit-files 'podman*' 2>&1
+    echo "== ls /usr/share/containers /etc/containers"
+    ls -la /usr/share/containers /etc/containers 2>&1
+  register: rocky10_podman_diag
+  changed_when: false
+  failed_when: false
+  when: container_engine == "Podman"
+  tags: [install_podman, install_docker, destructive]
+
+- name: Show Podman install diagnostics (Rocky 10)
+  ansible.builtin.debug:
+    msg: "{{ rocky10_podman_diag.stdout_lines | default([]) }}"
+  when: container_engine == "Podman"
+  tags: [install_podman, install_docker, destructive]
+
+- name: Assert Podman is installed (Rocky 10)
+  ansible.builtin.command: rpm -q podman
+  register: rocky10_podman_rpm
+  changed_when: false
+  failed_when: rocky10_podman_rpm.rc != 0
+  when: container_engine == "Podman"
+  tags: [install_podman, install_docker, destructive]
+
 - ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/configure_network.yml"
   tags: [install_podman, install_docker, destructive]
   when: container_engine == "Podman"

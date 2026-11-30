@@ -1,8 +1,14 @@
 ---
+# A host where Podman was just installed may have no podman.service loaded yet
+# (e.g. Rocky 10); stopping a service that does not exist is a no-op.
 - name: Stop the Podman service
   systemd:
     name: podman
     state: stopped
+  register: ece_podman_stop
+  failed_when:
+    - ece_podman_stop.failed | default(false)
+    - "'Could not find the requested service' not in (ece_podman_stop.msg | default(''))"
 
 # Store Podman's image store (graphroot) on the ECE data volume ({{ data_dir }})
 # instead of the OS root disk. Podman defaults graphroot to /var/lib/containers on
