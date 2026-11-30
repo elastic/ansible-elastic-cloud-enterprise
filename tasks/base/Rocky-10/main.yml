@@ -1,11 +1,25 @@
 ---
+# ECE accepts Rocky Linux 10 + Podman 5 only from ECE 4.2 onward (installer
+# allowlist RockyLinux-10_Podman-5). Fail before the role changes the host.
+# ece_version always has a value from defaults/main.yml; |string keeps a YAML
+# float such as 4.2 comparable.
+- name: Assert ECE version supports Rocky Linux 10
+  ansible.builtin.assert:
+    that:
+      - ece_version | string is version('4.2', '>=')
+    fail_msg: >-
+      Rocky Linux 10 requires ECE 4.2 or later (ece_version={{ ece_version }}).
+      Set ece_version to 4.2.0 or newer, or use Rocky Linux 8/9.
+  tags: [always]
+
 - ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/general/manage_firewalld.yml"
 
-- ansible.builtin.include_tasks: install_dependencies.yml
-- ansible.builtin.include_tasks: install_podman.yml
+# Rocky 10 reuses the RHEL 10 Podman tasks (Podman 5 only; no Docker path).
+- ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/install_dependencies.yml"
+- ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/install_podman.yml"
   tags: [install_podman, install_docker, destructive]
   when: container_engine == "Podman"
 
-- ansible.builtin.include_tasks: configure_network.yml
+- ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/configure_network.yml"
   tags: [install_podman, install_docker, destructive]
   when: container_engine == "Podman"

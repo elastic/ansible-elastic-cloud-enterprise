@@ -19,6 +19,7 @@ galaxy_info:
     versions:
     - 8
     - 9
+    - 10
   - name: EL
     versions:
     - 8
