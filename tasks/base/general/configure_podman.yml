@@ -23,12 +23,20 @@
     option: graphroot
     value: '"{{ data_dir }}/docker"'
 
+# Some distros (Rocky 10) ship no /usr/share vendor copy; only copy when present.
+# Later ini_file/lineinfile tasks create /etc/containers/containers.conf if absent.
+- name: Check for vendor containers.conf
+  ansible.builtin.stat:
+    path: /usr/share/containers/containers.conf
+  register: vendor_containers_conf_podman
+
 - name: Ensure /etc/containers/containers.conf exists
   copy:
     src: /usr/share/containers/containers.conf
     dest: /etc/containers/containers.conf
     remote_src: true
     force: false
+  when: vendor_containers_conf_podman.stat.exists
 
 # Official RHEL host-prep: PAM limits.conf does not apply inside containers.
 - name: Set Podman default container ulimits
