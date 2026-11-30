@@ -6,11 +6,14 @@ container_engine: Podman
 # Networking: unlike Rocky 9 (CNI required for ECE), Rocky 10 keeps Podman's
 # OS default backend (netavark). containernetworking-plugins is not available.
 
-# Podman version mapping for Rocky 10. Same major-glob pattern as RHEL 10 /
-# Rocky 9 so the latest available 5.x patch is installed. Podman 5 only.
+# Podman version mapping for Rocky 10. Rocky 10 AppStream ships only Podman 6.x
+# (6.1.x as of Rocky 10.3); podman-5.* matches nothing there, so Podman 5 is not
+# offered. Package specs are dnf globs so the latest 6.x patch is installed.
+# Podman 6 requires netavark/pasta, cgroups v2 and the SQLite database backend, all
+# defaults on Rocky 10. Default (only / last key) is Podman 6.
 podman_version_map:
-  "5":
+  "6":
     name: "podman"
     package:
-      - podman-5.*
-      - podman-remote-5.*
+      - podman-6.*
+      - podman-remote-6.*

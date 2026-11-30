@@ -1,6 +1,6 @@
 ---
-# ECE accepts Rocky Linux 10 + Podman 5 only from ECE 4.2 onward (installer
-# allowlist RockyLinux-10_Podman-5). Fail before the role changes the host.
+# ECE accepts Rocky Linux 10 + Podman 6 only from ECE 4.2 onward (installer
+# allowlist RockyLinux-10_Podman-6). Fail before the role changes the host.
 # ece_version always has a value from defaults/main.yml; |string keeps a YAML
 # float such as 4.2 comparable.
 - name: Assert ECE version supports Rocky Linux 10
@@ -14,15 +14,16 @@
 
 - ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/general/manage_firewalld.yml"
 
-# Rocky 10 reuses the RHEL 10 Podman tasks (Podman 5 only; no Docker path).
+# Rocky 10 reuses the RHEL 10 Podman tasks (Podman 6 on Rocky 10; no Docker path).
 - ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/install_dependencies.yml"
 - ansible.builtin.include_tasks: "{{ role_path }}/tasks/base/RedHat-10/install_podman.yml"
   tags: [install_podman, install_docker, destructive]
   when: container_engine == "Podman"
 
-# Rocky 10 diagnostics: build 1338 reported "Nothing to do" for podman-5.* yet had no
-# vendor containers config and no podman.service. Print what dnf/systemd see, then
-# fail early with that evidence if Podman is not actually installed.
+# Rocky 10 diagnostics: the dnf task reports "Nothing to do" when a glob such as
+# podman-5.* matches no package (Rocky 10 ships Podman 6.x only), leaving the host
+# without Podman. Print what dnf/systemd see, then fail early if the installed
+# Podman major is not the requested one.
 - name: Collect Podman install diagnostics (Rocky 10)
   ansible.builtin.shell: |
     echo "== rpm -q podman podman-remote containers-common"
@@ -47,11 +48,23 @@
   when: container_engine == "Podman"
   tags: [install_podman, install_docker, destructive]
 
-- name: Assert Podman is installed (Rocky 10)
-  ansible.builtin.command: rpm -q podman
+- name: Read installed Podman version (Rocky 10)
+  ansible.builtin.command: rpm -q --qf '%{VERSION}' podman
   register: rocky10_podman_rpm
   changed_when: false
-  failed_when: rocky10_podman_rpm.rc != 0
+  failed_when: false
+  when: container_engine == "Podman"
+  tags: [install_podman, install_docker, destructive]
+
+- name: Assert the requested Podman major is installed (Rocky 10)
+  ansible.builtin.assert:
+    that:
+      - rocky10_podman_rpm.rc == 0
+      - rocky10_podman_rpm.stdout.split('.')[0] == (podman_version | string).split('.')[0]
+    fail_msg: >-
+      Podman {{ podman_version }} was requested but rpm reports
+      "{{ rocky10_podman_rpm.stdout | default('') }}" (rc={{ rocky10_podman_rpm.rc }}).
+      Rocky 10 repos ship Podman 6.x only; see the diagnostics above.
   when: container_engine == "Podman"
   tags: [install_podman, install_docker, destructive]
 
