@@ -1,0 +1,16 @@
+---
+bootloader_update_command: grub2-mkconfig -o /etc/grub2.cfg
+conntrack_module: ip_conntrack
+container_engine: Podman
+
+# Networking: unlike Rocky 9 (CNI required for ECE), Rocky 10 keeps Podman's
+# OS default backend (netavark). containernetworking-plugins is not available.
+
+# Podman version mapping for Rocky 10. Same major-glob pattern as RHEL 10 /
+# Rocky 9 so the latest available 5.x patch is installed. Podman 5 only.
+podman_version_map:
+  "5":
+    name: "podman"
+    package:
+      - podman-5.*
+      - podman-remote-5.*
