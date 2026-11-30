@@ -307,7 +307,7 @@ Once the image is ready, you can use it as a base to install Elastic Cloud Entre
 
 ### Streaming live installer progress
 
-The primary installation runs asynchronously and polls newly appended lines of `elastic-cloud-enterprise.sh` output (with the completion banner's credentials omitted). By default Ansible's `default` stdout callback only prints `FAILED - RETRYING` on polled tasks unless verbosity is `-vv` or higher. To display installer lines live without `-vv` noise across other tasks, configure the [`community.general.diy`](https://docs.ansible.com/ansible/latest/collections/community/general/diy_callback.html) stdout callback:
+Primary and secondary installations run asynchronously and poll newly appended lines of `elastic-cloud-enterprise.sh` output (with the primary completion banner's credentials omitted). By default Ansible's `default` stdout callback only prints `FAILED - RETRYING` on polled tasks unless verbosity is `-vv` or higher. To display installer lines live without `-vv` noise across other tasks, configure the [`community.general.diy`](https://docs.ansible.com/ansible/latest/collections/community/general/diy_callback.html) stdout callback:
 
 ```bash
 ANSIBLE_STDOUT_CALLBACK=community.general.diy \

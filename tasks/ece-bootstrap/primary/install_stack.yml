@@ -36,44 +36,15 @@
   poll: 0
   register: ece_primary_install
 
-# The installer runs asynchronously and writes stdout/stderr to a private log
-# file plus its exit code to ece-primary-install.rc. Each poll prints only the
-# newly appended lines (with the completion banner's credentials omitted) and
-# exits 99 while running, or exits with the installer's return code so early
-# failures fail fast instead of burning all 192 retries. Callers using `-vv` or
-# a retry-printing stdout callback (e.g. community.general.diy) see live output.
+# Stream newly appended installer output via monitor_install.yml and fail fast
+# if the installer exits non-zero. Callers using `-vv` or a retry-printing
+# stdout callback (e.g. community.general.diy) see live output.
 - name: Monitor and complete the ECE installation
   block:
-    - name: Monitor installer progress
-      ansible.builtin.shell: |
-        log=/home/elastic/ece-primary-install.log
-        cur=/home/elastic/ece-primary-install.line
-        rc_file=/home/elastic/ece-primary-install.rc
-        seen=$(cat "$cur" 2>/dev/null || echo 0)
-        total=$(wc -l < "$log" 2>/dev/null | tr -d '[:space:]')
-        total=${total:-0}
-        if [ "$total" -gt "$seen" ]; then
-          awk -v seen="$seen" -v total="$total" '
-            NR > total { exit }
-            /Admin username:/ { hide = 1; if (NR > seen) print "[credentials omitted; see bootstrap-secrets.json]"; next }
-            /System secrets have been generated/ { hide = 0 }
-            !hide && NR > seen { print }
-          ' "$log"
-          echo "$total" > "$cur"
-        fi
-        if [ -f "$rc_file" ]; then
-          rc=$(cat "$rc_file")
-          [ "$rc" -eq 99 ] && rc=1
-          exit "$rc"
-        fi
-        exit 99
-      become: yes
-      become_method: sudo
-      become_user: elastic
-      until: ece_installer_result_text.rc != 99
-      register: ece_installer_result_text
-      retries: 192
-      delay: 5
+    - name: Monitor primary installer progress
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/ece-bootstrap/monitor_install.yml"
+      vars:
+        ece_install_log_prefix: /home/elastic/ece-primary-install
   rescue:
     - name: Collect the installer async result
       ansible.builtin.async_status:
