@@ -21,23 +21,35 @@
     name: "{{ podman_packages }}"
     state: present
 
+# dnf reports "Nothing to do" (ok) when a glob such as podman-5.* matches no
+# package, leaving the host without Podman. Fail here with a clear message
+# instead of on a later, unrelated task.
+- name: Read installed Podman version
+  ansible.builtin.command: rpm -q --qf '%{VERSION}' podman
+  register: podman_rpm
+  changed_when: false
+  failed_when: false
+
+- name: Assert the requested Podman major is installed
+  ansible.builtin.assert:
+    that:
+      - podman_rpm.rc == 0
+      - podman_rpm.stdout.split('.')[0] == (podman_version | string).split('.')[0]
+    fail_msg: >-
+      Podman {{ podman_version }} was requested on {{ ansible_distribution }}
+      {{ ansible_distribution_major_version }} but rpm reports
+      "{{ podman_rpm.stdout | default('') }}" (rc={{ podman_rpm.rc }}).
+      Check which Podman majors the enabled repos provide.
+
 # Vendor storage.conf on RHEL 10+ lives under /usr/share until containers-common
 # (pulled in by Podman) is installed. Copy after the package so the source exists;
-# later graphroot edits (configure_podman) need a real /etc file. Rocky 10 ships
-# no /usr/share copy (and Podman may already be installed), so only copy when the
-# vendor file is present; otherwise configure_podman creates /etc/containers/storage.conf.
-- name: Check for vendor storage.conf
-  ansible.builtin.stat:
-    path: /usr/share/containers/storage.conf
-  register: vendor_storage_conf
-
+# later graphroot edits (configure_podman) need a real /etc file.
 - name: Ensure /etc/containers/storage.conf exists
   copy:
     src: /usr/share/containers/storage.conf
     dest: /etc/containers/storage.conf
     remote_src: true
     force: false
-  when: vendor_storage_conf.stat.exists
 
 - name: Verify that fs.may_detach_mounts is enabled
   lineinfile:
