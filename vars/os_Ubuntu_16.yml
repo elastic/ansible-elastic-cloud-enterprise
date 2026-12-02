@@ -1,4 +1,5 @@
 ---
+unsupported_version: true
 docker_unit_after: "multi-user.target"
 docker_storage_driver: overlay2
 bootloader_update_command: update-grub
@@ -6,7 +7,10 @@ conntrack_module: ip_conntrack
 container_engine: Docker
 
 # Docker version mapping
-# NOTE: Ubuntu 16.04 (xenial) is EOL and Docker's xenial apt pool is frozen;
+# NOTE: Not an ECE 3.8+ or Ansible 14 target (xenial Python 3.5). Marked
+# unsupported_version: true so tasks/base/main.yml fails with a clear unsupported-OS
+# error; do not advertise as supported.
+# Ubuntu 16.04 (xenial) is EOL and Docker's xenial apt pool is frozen;
 # containerd.io 1.4.6 is the last build published for xenial
 # (https://download.docker.com/linux/ubuntu/dists/xenial/pool/stable/amd64/).
 docker_version_map:
