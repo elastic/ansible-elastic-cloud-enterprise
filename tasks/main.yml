@@ -1,15 +1,12 @@
 ---
-- import_tasks: base/main.yml
-  tags: [base]
+- import_tasks: base.yml
 
-- import_tasks: vmimage/main.yml
+- import_tasks: vmimage.yml
   tags: [never, vmimage]
 
-- import_tasks: direct-install/main.yml
-  tags: [ece]
+- import_tasks: direct_install.yml
 
-- import_tasks: ece-bootstrap/main.yml
-  tags: [ece, bootstrap]
+- import_tasks: ece_bootstrap.yml
 
-- import_tasks: diagnostics/main.yml
+- import_tasks: diagnostics.yml
   when: fetch_diagnostics == true

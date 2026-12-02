@@ -315,6 +315,35 @@ Finally, you will be able to save the instance as VM image (depending on your cl
 
 Once the image is ready, you can use it as a base to install Elastic Cloud Entreprise, either from the boostraper script, or with ansible, using `--tags bootstrap` (this will install only Elastic Cloud Entreprise)
 
+### Running individual phases
+
+Each phase imported by `tasks/main.yml` is also exposed as a top-level task file so playbooks can compose them with `import_role` (`tasks_from`) and run custom tasks between host preparation and ECE bootstrap in a single pass:
+
+- `base.yml` — OS validation, packages, container engine, user/limits, sysctl
+- `direct_install.yml` — XFS data volume setup, reboot, and mount permissions
+- `ece_bootstrap.yml` — ECE primary/secondary install or upgrade
+- `vmimage.yml` — cloud-init scripts for VM image builds
+- `diagnostics.yml` — support diagnostics collection
+
+Example:
+
+```yaml
+- hosts: primary
+  tasks:
+    - ansible.builtin.import_role:
+        name: ansible-elastic-cloud-enterprise
+        tasks_from: base.yml
+    - ansible.builtin.import_role:
+        name: ansible-elastic-cloud-enterprise
+        tasks_from: direct_install.yml
+    # Custom tasks that need the data volume mounted before ECE bootstrap runs go here.
+    - ansible.builtin.import_role:
+        name: ansible-elastic-cloud-enterprise
+        tasks_from: ece_bootstrap.yml
+  vars:
+    ece_primary: true
+```
+
 ## Extending and Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for more details on how to contribute and extend the Elastic Cloud Enterprise role.
