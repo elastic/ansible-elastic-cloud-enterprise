@@ -145,6 +145,8 @@ The following variables are avaible:
     - Default: `/tmp/ece-support-diagnostics`
 - `ece_runner_id`: Assigns an arbitrary ID to the host (runner) that you are installing Elastic Cloud Enterprise on
     - Default: `ansible_default_ipv4.address`
+- `ece_pre_bootstrap_tasks`: Optional path to an Ansible task file to run after host/filesystem preparation (`direct-install`) and before ECE installation/upgrade (`ece-bootstrap`). Useful when custom tasks need `data_dir` mounted before the ECE installer runs.
+    - Default: `""` (disabled)
 
 If more hosts should join an Elastic Cloud Enterpise installation when a primary host was already installed previously there are two more variables that are required:
 - `primary_hostname`: The (reachable) hostname of the primary host
@@ -315,31 +317,16 @@ Finally, you will be able to save the instance as VM image (depending on your cl
 
 Once the image is ready, you can use it as a base to install Elastic Cloud Entreprise, either from the boostraper script, or with ansible, using `--tags bootstrap` (this will install only Elastic Cloud Entreprise)
 
-### Running individual phases
+### Running custom tasks before ECE bootstrap
 
-Each phase imported by `tasks/main.yml` is also exposed as a top-level task file so playbooks can compose them with `import_role` (`tasks_from`) and run custom tasks between host preparation and ECE bootstrap in a single pass:
-
-- `base.yml` — OS validation, packages, container engine, user/limits, sysctl
-- `direct_install.yml` — XFS data volume setup, reboot, and mount permissions
-- `ece_bootstrap.yml` — ECE primary/secondary install or upgrade
-- `vmimage.yml` — cloud-init scripts for VM image builds
-- `diagnostics.yml` — support diagnostics collection
-
-Example:
+If you need to run custom tasks after the host and `data_dir` filesystem have been prepared (`direct-install`) and before ECE is installed (`ece-bootstrap`), set `ece_pre_bootstrap_tasks` to the path of a task file (prefer an absolute path such as `{{ playbook_dir }}/pre-bootstrap.yml`):
 
 ```yaml
 - hosts: primary
-  tasks:
-    - ansible.builtin.import_role:
-        name: ansible-elastic-cloud-enterprise
-        tasks_from: base.yml
-    - ansible.builtin.import_role:
-        name: ansible-elastic-cloud-enterprise
-        tasks_from: direct_install.yml
-    # Custom tasks that need the data volume mounted before ECE bootstrap runs go here.
-    - ansible.builtin.import_role:
-        name: ansible-elastic-cloud-enterprise
-        tasks_from: ece_bootstrap.yml
+  roles:
+    - role: ansible-elastic-cloud-enterprise
+      vars:
+        ece_pre_bootstrap_tasks: "{{ playbook_dir }}/pre-bootstrap.yml"
   vars:
     ece_primary: true
 ```

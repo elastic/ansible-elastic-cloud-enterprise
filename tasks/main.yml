@@ -1,12 +1,23 @@
 ---
-- import_tasks: base.yml
+- import_tasks: base/main.yml
+  tags: [base]
 
-- import_tasks: vmimage.yml
+- import_tasks: vmimage/main.yml
   tags: [never, vmimage]
 
-- import_tasks: direct_install.yml
+- import_tasks: direct-install/main.yml
+  tags: [ece]
 
-- import_tasks: ece_bootstrap.yml
+- name: Run custom pre-bootstrap tasks
+  ansible.builtin.include_tasks:
+    file: "{{ ece_pre_bootstrap_tasks }}"
+    apply:
+      tags: [ece, bootstrap]
+  when: ece_pre_bootstrap_tasks | default('') | length > 0
+  tags: [ece, bootstrap]
 
-- import_tasks: diagnostics.yml
+- import_tasks: ece-bootstrap/main.yml
+  tags: [ece, bootstrap]
+
+- import_tasks: diagnostics/main.yml
   when: fetch_diagnostics == true

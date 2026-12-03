@@ -1,3 +1,0 @@
----
-- import_tasks: vmimage/main.yml
-  tags: [vmimage]

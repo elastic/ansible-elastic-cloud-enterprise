@@ -1,3 +1,0 @@
----
-- import_tasks: direct-install/main.yml
-  tags: [ece]
