@@ -1,0 +1,42 @@
+---
+# Shared incremental log-streaming monitor for async ECE primary and secondary
+# installations. Expects `ece_install_log_prefix` (e.g. /home/elastic/ece-primary-install).
+#
+# Each poll prints only newly appended lines (omitting the primary completion
+# banner's credentials block and prefixing `[hostname] ` when multiple hosts run
+# concurrently) and exits 99 while output is still arriving or the installer is
+# still running. Once all lines have been drained and `<prefix>.rc` exists, it
+# exits with the installer's return code so failures fail fast and the final
+# `changed:` result does not dump an unformatted log blob.
+
+- name: Monitor installer progress
+  ansible.builtin.shell: |
+    log={{ ece_install_log_prefix }}.log
+    cur={{ ece_install_log_prefix }}.line
+    rc_file={{ ece_install_log_prefix }}.rc
+    seen=$(cat "$cur" 2>/dev/null || echo 0)
+    total=$(wc -l < "$log" 2>/dev/null | tr -d '[:space:]')
+    total=${total:-0}
+    if [ "$total" -gt "$seen" ]; then
+      awk -v seen="$seen" -v total="$total" -v prefix="{{ '[' ~ inventory_hostname ~ '] ' if (ansible_play_hosts | default([]) | length) > 1 else '' }}" '
+        NR > total { exit }
+        /Admin username:/ { hide = 1; if (NR > seen) print prefix "[credentials omitted; see bootstrap-secrets.json]"; next }
+        /System secrets have been generated/ { hide = 0 }
+        !hide && NR > seen { print prefix $0 }
+      ' "$log"
+      echo "$total" > "$cur"
+      exit 99
+    fi
+    if [ -f "$rc_file" ]; then
+      rc=$(cat "$rc_file")
+      [ "$rc" -eq 99 ] && rc=1
+      exit "$rc"
+    fi
+    exit 99
+  become: yes
+  become_method: sudo
+  become_user: elastic
+  until: ece_installer_result_text.rc != 99
+  register: ece_installer_result_text
+  retries: 192
+  delay: 5

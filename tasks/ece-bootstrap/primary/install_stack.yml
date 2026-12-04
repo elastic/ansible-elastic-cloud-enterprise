@@ -1,17 +1,19 @@
 ---
 # This task may run for a long time and may experience SSH timeouts.
 # The async and poll attributes below allow for the task to be launched and checked for completion.
-# If this behavior is unwanted in your environment, comment out line 25-34.
 
 - name: Execute the primary installation
-  ansible.builtin.shell: /home/elastic/elastic-cloud-enterprise.sh
+  ansible.builtin.shell: >-
+    rm -f /home/elastic/ece-primary-install.log /home/elastic/ece-primary-install.line /home/elastic/ece-primary-install.rc &&
+    (umask 077 && : > /home/elastic/ece-primary-install.log) &&
+    { /home/elastic/elastic-cloud-enterprise.sh
     install
-    --availability-zone {{ availability_zone }} 
-    --cloud-enterprise-version {{ ece_version }} 
-    --docker-registry {{ ece_docker_registry }} 
-    --ece-docker-repository {{ ece_docker_repository }} 
-    --memory-settings '{{ memory_settings }}' 
-    --runner-id {{ ece_runner_id }} 
+    --availability-zone {{ availability_zone }}
+    --cloud-enterprise-version {{ ece_version }}
+    --docker-registry {{ ece_docker_registry }}
+    --ece-docker-repository {{ ece_docker_repository }}
+    --memory-settings '{{ memory_settings }}'
+    --runner-id {{ ece_runner_id }}
     --host-storage-path {{ data_dir }}/elastic{% if capacity is defined %}
     --capacity {{ capacity }}{% endif %}
     {% if container_engine == "Podman" %}
@@ -25,6 +27,8 @@
     --config-file /home/elastic/registry-auth.conf
     {% endif %}
     {{ extra_installer_args }}
+    >> /home/elastic/ece-primary-install.log 2>&1;
+    rc=$?; echo "$rc" > /home/elastic/ece-primary-install.rc; exit "$rc"; }
   become: yes
   become_method: sudo
   become_user: elastic
@@ -32,20 +36,15 @@
   poll: 0
   register: ece_primary_install
 
-# The installer runs asynchronously and writes to bootstrap.log; we poll that
-# file for the completion marker. If it never completes (or never even creates
-# the log, e.g. the installer aborts during its preflight checks), surface the
-# installer's own output and any on-disk logs before failing, otherwise the only
-# symptom is an opaque "tail: cannot open .../bootstrap.log" after 192 retries.
+# Stream newly appended installer output via monitor_install.yml and fail fast
+# if the installer exits non-zero. Callers using `-vv` or a retry-printing
+# stdout callback (e.g. community.general.diy) see live output.
 - name: Monitor and complete the ECE installation
   block:
-    - name: Monitor installer progress
-      ansible.builtin.shell:
-        cmd: tail -n 5 {{ data_dir }}/elastic/logs/bootstrap-logs/bootstrap.log
-      until: "'[no.found.util.LogApplicationExit$] Application is exiting {}' in ece_installer_result_text.stdout"
-      register: ece_installer_result_text
-      retries: 192
-      delay: 5
+    - name: Monitor primary installer progress
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/ece-bootstrap/monitor_install.yml"
+      vars:
+        ece_install_log_prefix: /home/elastic/ece-primary-install
   rescue:
     - name: Collect the installer async result
       ansible.builtin.async_status:
@@ -90,10 +89,23 @@
         msg: >-
           ECE primary installation did not complete. See the installer async
           result and bootstrap logs above for the underlying error.
+  always:
+    - name: Remove temporary primary install log files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /home/elastic/ece-primary-install.log
+        - /home/elastic/ece-primary-install.line
+        - /home/elastic/ece-primary-install.rc
+      become: yes
+      become_method: sudo
+      become_user: elastic
+      ignore_errors: true
 
-# If the monitor saw the exit marker but bootstrap-secrets.json was never
-# written, dump credential-filtered bootstrap log context instead of failing
-# later with an opaque "secrets file missing".
+# If the installer exited 0 but bootstrap-secrets.json was never written, dump
+# credential-filtered bootstrap log context instead of failing later with an
+# opaque "secrets file missing".
 - name: Ensure bootstrap secrets were written
   ansible.builtin.stat:
     path: "{{ data_dir }}/elastic/bootstrap-state/bootstrap-secrets.json"
