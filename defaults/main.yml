@@ -54,6 +54,10 @@ memory:
 # Elastic Cloud Enterprise additional installer arguments
 extra_installer_args: ""
 
+# Optional path to a task file to run after host/filesystem preparation (direct-install)
+# and before ECE installation/upgrade (ece-bootstrap).
+ece_pre_bootstrap_tasks: ""
+
 # Host security posture controls.
 # Defaults match the previous Rocky 8/9 role behavior (disable both) so a
 # stock RHEL/Rocky install still bootstraps ECE. Override to keep SELinux

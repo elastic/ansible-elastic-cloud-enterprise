@@ -145,6 +145,8 @@ The following variables are avaible:
     - Default: `/tmp/ece-support-diagnostics`
 - `ece_runner_id`: Assigns an arbitrary ID to the host (runner) that you are installing Elastic Cloud Enterprise on
     - Default: `ansible_default_ipv4.address`
+- `ece_pre_bootstrap_tasks`: Optional path to an Ansible task file to run after host/filesystem preparation (`direct-install`) and before ECE installation/upgrade (`ece-bootstrap`). Useful when custom tasks need `data_dir` mounted before the ECE installer runs.
+    - Default: `""` (disabled)
 
 If more hosts should join an Elastic Cloud Enterpise installation when a primary host was already installed previously there are two more variables that are required:
 - `primary_hostname`: The (reachable) hostname of the primary host
@@ -314,6 +316,20 @@ And ansible should be run with `--tags base,vmimage`, this will install prerequi
 Finally, you will be able to save the instance as VM image (depending on your cloud provider)
 
 Once the image is ready, you can use it as a base to install Elastic Cloud Entreprise, either from the boostraper script, or with ansible, using `--tags bootstrap` (this will install only Elastic Cloud Entreprise)
+
+### Running custom tasks before ECE bootstrap
+
+If you need to run custom tasks after the host and `data_dir` filesystem have been prepared (`direct-install`) and before ECE is installed (`ece-bootstrap`), set `ece_pre_bootstrap_tasks` to the path of a task file (prefer an absolute path such as `{{ playbook_dir }}/pre-bootstrap.yml`):
+
+```yaml
+- hosts: primary
+  roles:
+    - role: ansible-elastic-cloud-enterprise
+      vars:
+        ece_pre_bootstrap_tasks: "{{ playbook_dir }}/pre-bootstrap.yml"
+  vars:
+    ece_primary: true
+```
 
 ## Extending and Contributing
 
