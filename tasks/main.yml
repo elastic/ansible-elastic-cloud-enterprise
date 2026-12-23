@@ -8,6 +8,14 @@
 - import_tasks: direct-install/main.yml
   tags: [ece]
 
+- name: Run custom pre-bootstrap tasks
+  ansible.builtin.include_tasks:
+    file: "{{ ece_pre_bootstrap_tasks }}"
+    apply:
+      tags: [ece, bootstrap]
+  when: ece_pre_bootstrap_tasks | default('') | length > 0
+  tags: [ece, bootstrap]
+
 - import_tasks: ece-bootstrap/main.yml
   tags: [ece, bootstrap]
 
