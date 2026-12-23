@@ -315,6 +315,16 @@ Finally, you will be able to save the instance as VM image (depending on your cl
 
 Once the image is ready, you can use it as a base to install Elastic Cloud Entreprise, either from the boostraper script, or with ansible, using `--tags bootstrap` (this will install only Elastic Cloud Entreprise)
 
+### Streaming live installer progress
+
+Primary and secondary installations run asynchronously and poll newly appended lines of `elastic-cloud-enterprise.sh` output (with the primary completion banner's credentials omitted). By default Ansible's `default` stdout callback only prints `FAILED - RETRYING` on polled tasks unless verbosity is `-vv` or higher. To display installer lines live without `-vv` noise across other tasks, configure the [`community.general.diy`](https://docs.ansible.com/ansible/latest/collections/community/general/diy_callback.html) stdout callback:
+
+```bash
+ANSIBLE_STDOUT_CALLBACK=community.general.diy \
+ANSIBLE_CALLBACK_DIY_RUNNER_RETRY_MSG='{% if stdout | default("") | length > 0 %}{{ stdout }}{% else %}FAILED - RETRYING: [{{ ansible_callback_diy.result.host.name }}]: {{ ansible_callback_diy.result.task.name }} ({{ retries - attempts }} retries left).{% endif %}' \
+ansible-playbook -i inventory.yml site.yml
+```
+
 ## Extending and Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for more details on how to contribute and extend the Elastic Cloud Enterprise role.

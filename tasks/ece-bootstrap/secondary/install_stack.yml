@@ -20,7 +20,10 @@
   register: roles_token
 
 - name: Execute installation
-  shell: /home/elastic/elastic-cloud-enterprise.sh
+  ansible.builtin.shell: >-
+    rm -f /home/elastic/ece-secondary-install.log /home/elastic/ece-secondary-install.line /home/elastic/ece-secondary-install.rc &&
+    (umask 077 && : > /home/elastic/ece-secondary-install.log) &&
+    { /home/elastic/elastic-cloud-enterprise.sh
     --coordinator-host {{ primary_hostname }}
     --roles-token '{{ roles_token.json.token }}'
     --roles '{{ ece_roles | join(',') }}'
@@ -43,7 +46,35 @@
     --config-file /home/elastic/registry-auth.conf
     {% endif %}
     {{ extra_installer_args }}
+    >> /home/elastic/ece-secondary-install.log 2>&1;
+    rc=$?; echo "$rc" > /home/elastic/ece-secondary-install.rc; exit "$rc"; }
   become: yes
   become_method: sudo
   become_user: elastic
-  register: installation
+  async: 960
+  poll: 0
+  register: ece_secondary_install
+
+- name: Monitor and complete the secondary ECE installation
+  block:
+    - name: Monitor secondary installer progress
+      ansible.builtin.include_tasks: "{{ role_path }}/tasks/ece-bootstrap/monitor_install.yml"
+      vars:
+        ece_install_log_prefix: /home/elastic/ece-secondary-install
+
+    - name: Preserve registered installation result
+      ansible.builtin.set_fact:
+        installation: "{{ ece_installer_result_text }}"
+  always:
+    - name: Remove temporary secondary install log files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /home/elastic/ece-secondary-install.log
+        - /home/elastic/ece-secondary-install.line
+        - /home/elastic/ece-secondary-install.rc
+      become: yes
+      become_method: sudo
+      become_user: elastic
+      ignore_errors: true
